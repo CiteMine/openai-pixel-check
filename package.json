@@ -1,0 +1,16 @@
+{
+  "name": "openai-pixel-check",
+  "version": "0.1.0",
+  "description": "Opens a page in a real browser and tells you which OpenAI Pixel (oaiq) events ChatGPT Ads will drop, and why.",
+  "type": "module",
+  "bin": { "openai-pixel-check": "bin/cli.js" },
+  "exports": { ".": "./src/validate.js", "./check": "./src/check.js" },
+  "files": ["bin", "src", "skills"],
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=20" },
+  "keywords": ["oaiq", "openai-pixel", "chatgpt-ads", "openai-ads", "conversion-tracking", "bzrcdn"],
+  "homepage": "https://www.citemine.ai/blog/openai-pixel-oaiq",
+  "repository": "github:CiteMine/openai-pixel-check",
+  "license": "MIT",
+  "dependencies": { "playwright-core": "^1.50.0" }
+}
