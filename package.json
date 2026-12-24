@@ -6,7 +6,7 @@
   "bin": { "openai-pixel-check": "bin/cli.js" },
   "exports": { ".": "./src/validate.js", "./check": "./src/check.js" },
   "files": ["bin", "src", "skills"],
-  "scripts": { "test": "node --test test/*.test.js" },
+  "scripts": { "test": "node --test test/*.test.js", "test:live": "node test/live.mjs" },
   "engines": { "node": ">=20" },
   "keywords": ["oaiq", "openai-pixel", "chatgpt-ads", "openai-ads", "conversion-tracking", "bzrcdn"],
   "homepage": "https://www.citemine.ai/blog/openai-pixel-oaiq",

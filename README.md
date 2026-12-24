@@ -86,6 +86,6 @@ Copy `skills/openai-pixel-check` into your agent's skills folder, then ask it to
 - One page load per run, plus the clicks you ask for. Logged-in pages and payment steps need your own test setup.
 - Calls inside cross-origin iframes with a strict sandbox may be missed.
 - Conversions API events are sent from your server, so this tool can't see them.
-- The browser tests use a small stand-in for OpenAI's script, in `test/fixtures`.
+- OpenAI can change the pixel at any time. A [weekly test](https://github.com/CiteMine/openai-pixel-check/actions/workflows/pixel.yml) compares this tool's verdicts with the real pixel's.
 
 Made by [CiteMine](https://www.citemine.ai). MIT license. Independent project, not affiliated with or endorsed by OpenAI.
