@@ -58,7 +58,7 @@ export async function checkPage(url, options = {}) {
   try {
     const context = await browser.newContext()
     const calls = [], csp = [], said = [], sends = []
-    let sdk = false, config = false, accepted = !accept
+    let sdk = false, sdkError = null, config = false, accepted = !accept
     await context.exposeBinding('__pixelCheck', (_, m) => {
       if (m.kind === 'csp') csp.push(m)
       else calls.push({ args: m.args, page: m.page, beforeAccept: !accepted })
@@ -68,10 +68,16 @@ export async function checkPage(url, options = {}) {
     // Test events count in Ads Manager reports, so nothing is delivered unless asked.
     if (!send) await context.route(SEND, (route) => route.abort())
     context.on('request', (r) => {
-      if (SDK.test(r.url())) sdk = true
       if (CONFIG.test(r.url())) config = true
       if (SEND.test(r.url())) sends.push({ beforeAccept: !accepted, diagnostic: isConsentOffDiagnostic(r.postData()) })
     })
+    // A request alone proves nothing: the script has to arrive.
+    context.on('response', (r) => {
+      if (!SDK.test(r.url())) return
+      if (r.ok()) sdk = true
+      else sdkError ??= `HTTP ${r.status()}`
+    })
+    context.on('requestfailed', (r) => { if (SDK.test(r.url())) sdkError ??= r.failure()?.errorText ?? 'request failed' })
     const reading = []
     context.on('console', (m) => {
       if (!/event dropped/i.test(m.text())) return
@@ -98,7 +104,7 @@ export async function checkPage(url, options = {}) {
     }
     await Promise.all(reading)
     const cookies = (await context.cookies()).map((c) => c.name)
-    return report({ url: page.url(), status: response?.status() ?? null, calls, csp, said, sends, sdk, config, delivered: send,
+    return report({ url: page.url(), status: response?.status() ?? null, calls, csp, said, sends, sdk, sdkError, config, delivered: send,
       cookies: { __oppref: cookies.includes('__oppref'), __obref: cookies.includes('__obref') } })
   } finally { await browser.close() }
 }
@@ -107,7 +113,7 @@ export function report(raw) {
   const page = [], events = [], seen = new Map()
   const add = (level, message) => page.push({ level, message })
   if (raw.status >= 400) add('fix', `the page answered with HTTP ${raw.status}`)
-  if (!raw.sdk) add('fix', raw.csp.length ? 'the pixel script was blocked' : 'the pixel script was never requested')
+  if (!raw.sdk) add('fix', raw.csp.length ? 'the pixel script was blocked' : raw.sdkError ? `the pixel script did not load (${raw.sdkError}). No event can be sent without it` : 'the pixel script was never requested')
   for (const key of new Set(raw.csp.map((c) => c.directive))) add('fix', `your Content-Security-Policy blocks the pixel: ${key} is missing ${new URL(raw.csp.find((c) => c.directive === key).uri).origin}`)
 
   let inits = 0
