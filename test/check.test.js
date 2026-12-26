@@ -6,9 +6,9 @@ import { checkPage, isConsentOffDiagnostic } from '../src/check.js'
 const stub = readFileSync(new URL('./fixtures/stub-sdk.js', import.meta.url), 'utf8')
 const SNIPPET = `(function (w, d, s, u) { if (w.oaiq) return; var q = function () { q.q.push(arguments); }; q.q = []; w.oaiq = q; var js = d.createElement(s); js.async = true; js.src = u; var f = d.getElementsByTagName(s)[0]; f.parentNode.insertBefore(js, f); })(window, document, "script", "https://bzrcdn.openai.com/sdk/oaiq.min.js");`
 
-const run = (script, options = {}, headers = {}, body = '') => checkPage('https://shop.test/', { wait: 400, ...options, routes: async (c) => {
+const run = (script, options = {}, headers = {}, body = '', sdk = { contentType: 'text/javascript', body: stub }) => checkPage('https://shop.test/', { wait: 400, ...options, routes: async (c) => {
   await c.route('https://shop.test/**', (r) => r.fulfill({ contentType: 'text/html', headers, body: `<!doctype html><head><script>${script}</script></head><body>${body}</body>` }))
-  await c.route('https://bzrcdn.openai.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: stub }))
+  await c.route('https://bzrcdn.openai.com/**', (r) => sdk ? r.fulfill(sdk) : r.abort('failed'))
 } })
 
 test('queued and later calls are both read', async () => {
@@ -56,6 +56,16 @@ test('a Content-Security-Policy block names the directive', async () => {
   const r = await run(SNIPPET + `oaiq("init", { pixelId: "px_1" });`, {}, { 'content-security-policy': "script-src 'unsafe-inline'" })
   assert.equal(r.ok, false)
   assert.match(r.page.map((p) => p.message).join(), /script-src-elem is missing https:\/\/bzrcdn\.openai\.com/)
+})
+test('a pixel script that is requested but does not load fails', async () => {
+  const page = SNIPPET + `oaiq("init", { pixelId: "px_1" }); oaiq("measure", "page_viewed", { type: "contents" });`
+  const network = await run(page, {}, {}, '', null)
+  assert.equal(network.ok, false)
+  assert.equal(network.requests.sdk, false)
+  assert.match(network.page[0].message, /did not load \(net::ERR_FAILED\)/)
+  const missing = await run(page, {}, {}, '', { status: 404, body: '' })
+  assert.equal(missing.ok, false)
+  assert.match(missing.page[0].message, /did not load \(HTTP 404\)/)
 })
 test('a page without the pixel fails', async () => {
   const r = await run('')
