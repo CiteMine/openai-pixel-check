@@ -21,7 +21,7 @@ Look at the last line. An order of $130 sent as `130` passes every rule, and it 
 Node 20 or newer, and Chrome or Edge.
 
 ```
-npx github:CiteMine/openai-pixel-check https://yoursite.com
+npx openai-pixel-check https://yoursite.com
 ```
 
 ## Use
