@@ -30,7 +30,7 @@ npx openai-pixel-check https://yoursite.com
 # click the button that triggers the event
 openai-pixel-check https://yoursite.com/contact --click "#submit"
 
-# check that nothing is sent before the visitor accepts cookies
+# check that no event is sent before the visitor accepts cookies
 openai-pixel-check https://yoursite.com --accept "#accept-cookies"
 
 # in CI: exit code 1 when something is wrong
@@ -51,7 +51,7 @@ By default the tool blocks requests to `bzr.openai.com`, because test events cou
 | `custom` without a `custom_event_name`, or a standard event with one | | Event dropped |
 | Raw or badly hashed customer details in `init` | `email: "a@b.co"` | Breaks the documentation |
 | Content-Security-Policy blocks the pixel | `connect-src` | Names the missing source |
-| Data sent before cookies are accepted | | Reported with `--accept` |
+| Data sent before cookies are accepted | | Reported with `--accept`. The pixel's own consent-off diagnostic request is a note |
 | Missing or repeated `event_id` | | Note |
 
 We ran every "Event dropped" case against OpenAI's real pixel, version 0.1.106, on 23 December 2026. The pixel logs each distinct warning once, so a second event with the same mistake disappears without a line in the console. This tool lists every one.
