@@ -1,6 +1,6 @@
 {
   "name": "openai-pixel-check",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Opens a page in a real browser and tells you which OpenAI Pixel (oaiq) events ChatGPT Ads will drop, and why.",
   "type": "module",
   "bin": { "openai-pixel-check": "bin/cli.js" },

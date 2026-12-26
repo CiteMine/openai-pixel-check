@@ -50,6 +50,7 @@ By default the tool blocks requests to `bzr.openai.com`, because test events cou
 | Quantity isn't a whole number | `quantity: 1.5` | Event dropped |
 | `custom` without a `custom_event_name`, or a standard event with one | | Event dropped |
 | Raw or badly hashed customer details in `init` | `email: "a@b.co"` | Breaks the documentation |
+| The pixel script doesn't load | HTTP 404, network error | Reported with the reason |
 | Content-Security-Policy blocks the pixel | `connect-src` | Names the missing source |
 | Data sent before cookies are accepted | | Reported with `--accept`. The pixel's own consent-off diagnostic request is a note |
 | Missing or repeated `event_id` | | Note |
