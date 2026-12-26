@@ -5,6 +5,15 @@ const SDK = /^https:\/\/bzrcdn\.openai\.com\/sdk\/oaiq/
 const CONFIG = /^https:\/\/bzrcdn\.openai\.com\/pixel-config/
 const SEND = /^https:\/\/bzr\.openai\.com\//
 
+// With consent off, the pixel still posts one diagnostic event per browser session.
+// It holds no conversion, click reference or cookie ID. Anything else is data.
+export function isConsentOffDiagnostic(body) {
+  try {
+    const { obref, events } = JSON.parse(body)
+    return !obref && events.length > 0 && events.every((e) => e.type === 'oai::diagnostic' && e.data?.consent === false && !e.oppref)
+  } catch { return false }
+}
+
 // Runs in the page before its own scripts. Records every oaiq() call and turns
 // on the pixel's debug log, so the pixel's own verdict can be read too.
 function recorder() {
@@ -61,11 +70,13 @@ export async function checkPage(url, options = {}) {
     context.on('request', (r) => {
       if (SDK.test(r.url())) sdk = true
       if (CONFIG.test(r.url())) config = true
-      if (SEND.test(r.url())) sends.push({ beforeAccept: !accepted })
+      if (SEND.test(r.url())) sends.push({ beforeAccept: !accepted, diagnostic: isConsentOffDiagnostic(r.postData()) })
     })
     const reading = []
     context.on('console', (m) => {
       if (!/event dropped/i.test(m.text())) return
+      // Before the banner is answered, blocking events is what consent is for.
+      if (!accepted && /consent is not granted/i.test(m.text())) return
       // The pixel logs an object with the event name and the reasons.
       reading.push(Promise.all(m.args().map((a) => a.jsonValue().catch(() => null))).then((values) => {
         const d = values.find((v) => v && typeof v === 'object')
@@ -115,7 +126,9 @@ export function report(raw) {
   }
   if (raw.sdk && !inits) add('fix', 'the script loaded but init was never called')
   if (inits && !events.length) add('note', 'no measure() call was seen. The pixel does not send page views on its own')
-  if (raw.sends.some((s) => s.beforeAccept)) add('fix', 'the pixel sent data before the visitor accepted cookies')
+  const early = raw.sends.filter((s) => s.beforeAccept)
+  if (early.some((s) => !s.diagnostic)) add('fix', 'the pixel sent data before the visitor accepted cookies')
+  else if (early.length) add('note', 'consent was off and no event was sent. The pixel still posts one diagnostic request. To stop that too, load the script after the visitor accepts')
   const failed = [...page, ...events.flatMap((e) => e.problems)].some((p) => p.level !== 'note') || raw.said.length > 0
   return { ok: !failed, url: raw.url, page, events, pixelSaid: raw.said, requests: { sdk: raw.sdk, config: raw.config, batches: raw.sends.length, delivered: raw.delivered }, cookies: raw.cookies }
 }
