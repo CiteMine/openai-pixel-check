@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { checkPage } from '../src/check.js'
+import { checkPage, isConsentOffDiagnostic } from '../src/check.js'
 
 const stub = readFileSync(new URL('./fixtures/stub-sdk.js', import.meta.url), 'utf8')
 const SNIPPET = `(function (w, d, s, u) { if (w.oaiq) return; var q = function () { q.q.push(arguments); }; q.q = []; w.oaiq = q; var js = d.createElement(s); js.async = true; js.src = u; var f = d.getElementsByTagName(s)[0]; f.parentNode.insertBefore(js, f); })(window, document, "script", "https://bzrcdn.openai.com/sdk/oaiq.min.js");`
@@ -31,7 +31,26 @@ test('data sent before the banner is accepted is reported', async () => {
   const button = `<button id="ok" onclick='oaiq("consent", true)'>Accept</button>`
   const lead = `oaiq("init", { pixelId: "px_1" }); oaiq("measure", "page_viewed", { type: "contents" });`
   assert.equal((await run(SNIPPET + lead, { accept: '#ok' }, {}, button)).ok, false)
-  assert.equal((await run(SNIPPET + `oaiq("consent", false);` + lead, { accept: '#ok' }, {}, button)).ok, true)
+  const off = await run(SNIPPET + `oaiq("consent", false);` + lead, { accept: '#ok' }, {}, button)
+  assert.equal(off.ok, true, JSON.stringify(off))
+  assert.deepEqual(off.page.map((p) => p.level), ['note'], 'the diagnostic request is a note')
+})
+test('an event blocked by consent after the banner is accepted is still reported', async () => {
+  const r = await run(SNIPPET + `oaiq("consent", false); oaiq("init", { pixelId: "px_1" });`, { accept: '#ok' }, {},
+    `<button id="ok" onclick='oaiq("measure", "page_viewed", { type: "contents" })'>Accept</button>`)
+  assert.equal(r.ok, false)
+  assert.match(r.pixelSaid.join(), /consent is not granted/)
+})
+test('only a bare consent-off diagnostic is let through', () => {
+  const off = { type: 'oai::diagnostic', data: { consent: false } }
+  const is = (body) => isConsentOffDiagnostic(JSON.stringify(body))
+  assert.equal(is({ events: [off] }), true)
+  assert.equal(is({ events: [off, { type: 'lead_created', data: {} }] }), false)
+  assert.equal(is({ events: [{ ...off, oppref: 'x' }] }), false)
+  assert.equal(is({ obref: 'x', events: [off] }), false)
+  assert.equal(is({ events: [{ type: 'oai::diagnostic', data: { consent: true } }] }), false)
+  assert.equal(is({ events: [] }), false)
+  assert.equal(isConsentOffDiagnostic(null), false)
 })
 test('a Content-Security-Policy block names the directive', async () => {
   const r = await run(SNIPPET + `oaiq("init", { pixelId: "px_1" });`, {}, { 'content-security-policy': "script-src 'unsafe-inline'" })

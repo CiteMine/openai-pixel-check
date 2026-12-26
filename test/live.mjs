@@ -45,5 +45,16 @@ for (const [what, expected, args] of CASES) {
   const say = (v) => (v === null ? 'no answer' : v ? 'dropped' : 'accepted')
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}: checker ${say(ours)}, pixel ${say(pixel)}${r.pixelSaid.length ? ` (${r.pixelSaid.join('; ')})` : ''}`)
 }
-console.log(`\nPixel version ${version ?? 'unknown'}. ${CASES.length - failed} of ${CASES.length} cases agree.`)
+
+// The cookie banner check: an unanswered banner with consent off is fine, the default snippet is not.
+const banner = SNIPPET.replace('oaiq("init"', 'CONSENT oaiq("init"')
+for (const [what, consent, expected] of [['consent off until accepted', 'oaiq("consent", false);', true], ['no consent call', '', false]]) {
+  const r = await checkPage('https://shop.test/', { wait: 5000, accept: '#ok', routes: (context) => context.route('https://shop.test/**', (route) => route.fulfill({ contentType: 'text/html',
+    body: `<!doctype html><head><script>${banner.replace('CONSENT', consent)} oaiq("measure", "page_viewed", { type: "contents" });</script></head><body><button id="ok" onclick='oaiq("consent", true)'>Accept</button></body>` })) })
+  const ok = r.requests.batches > 0 && r.ok === expected
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}: ${r.page.map((p) => p.message).join('; ')}`)
+}
+const total = CASES.length + 2
+console.log(`\nPixel version ${version ?? 'unknown'}. ${total - failed} of ${total} cases agree.`)
 process.exitCode = failed ? 1 : 0
