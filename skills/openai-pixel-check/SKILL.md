@@ -6,7 +6,7 @@ description: Check a ChatGPT Ads pixel (oaiq) install. Use when OpenAI pixel eve
 # Check an OpenAI Pixel install
 
 1. Ask for the page URL and the action that should send an event, unless they are already clear.
-2. Run `npx github:CiteMine/openai-pixel-check <url> --json`. Add `--click "<selector>"` for each step and `--accept "<selector>"` for a cookie banner.
+2. Run `npx openai-pixel-check <url> --json`. Add `--click "<selector>"` for each step and `--accept "<selector>"` for a cookie banner.
 3. Never click a control that places a real order, pays or messages someone. Ask for a test page first.
 4. Leave `--send` off unless the user agrees that test events may count in their reports.
 5. Read the result in this order: `page`, then each event's `problems`, then `pixelSaid`, which is the pixel's own log.
